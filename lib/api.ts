@@ -1,12 +1,9 @@
-// Shared helpers for talking to the ticket API.
-// Used by server components, server actions, route handlers and client components.
 
-import type { TicketStatus } from './types'
+import 'server-only'
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'
+import { cookies } from 'next/headers'
 
-// TODO(auth): temporary token until login exists
-const TOKEN = process.env.NEXT_PUBLIC_API_TOKEN
+export const API_URL = process.env.API_URL ?? 'http://localhost:4000'
 
 export class ApiError extends Error {
   constructor(
@@ -18,29 +15,64 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${TOKEN}`,
-      ...init.headers,
-    },
-  })
+export async function api<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const cookieStore = await cookies()
+  const accessToken = cookieStore.get('access_token')?.value
+
+  const headers = new Headers(init.headers)
+  headers.set('content-type', 'application/json')
+
+  if (accessToken) {
+    headers.set('authorization', `Bearer ${accessToken}`)
+  }
+
+  const method = (init.method ?? 'GET').toUpperCase()
+  const maxAttempts = method === 'GET' ? 3 : 1
+
+  let res: Response | undefined
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      res = await fetch(`${API_URL}${path}`, {
+        ...init,
+        headers,
+        cache: 'no-store',
+      })
+
+      if (res.status < 500 || attempt === maxAttempts - 1) {
+        break
+      }
+    } catch (error) {
+      if (attempt === maxAttempts - 1) {
+        throw error
+      }
+    }
+
+    await new Promise((resolve) =>
+      setTimeout(resolve, 500 * (attempt + 1)),
+    )
+  }
+
+  if (!res) {
+    throw new Error('Unable to connect to the ticket API.')
+  }
+
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, body.error ?? 'unknown', body.message ?? res.statusText)
+
+    throw new ApiError(
+      res.status,
+      body.error ?? 'unknown',
+      body.message ?? res.statusText,
+    )
   }
+
+  if (res.status === 204) {
+    return undefined as T
+  }
+
   return res.json() as Promise<T>
-}
-
-export const STATUS_OPTIONS: { value: TicketStatus; label: string }[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'resolved', label: 'Resolved' },
-  { value: 'closed', label: 'Closed' },
-]
-
-export function statusLabel(status: TicketStatus) {
-  return STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status
 }

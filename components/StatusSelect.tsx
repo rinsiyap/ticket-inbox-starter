@@ -1,7 +1,7 @@
 'use client'
 
 import { useTransition } from 'react'
-import { STATUS_OPTIONS } from '@/lib/api'
+import { STATUS_OPTIONS } from '@/lib/status'
 import { updateStatus } from '@/app/tickets/actions'
 import type { TicketStatus } from '@/lib/types'
 

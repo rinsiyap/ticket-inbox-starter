@@ -1,20 +1,31 @@
+
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
 import type { Ticket } from '@/lib/types'
 import { StatusSelect } from './StatusSelect'
 import { StatusPill } from './StatusPill'
+import { useEffect, useState } from 'react'
+
+
 
 type Density = 'comfortable' | 'compact'
 
-export function TicketTable({ tickets }: { tickets: Ticket[] }) {
-  // Remember the user's preferred density between visits.
-  const [density, setDensity] = useState<Density>(() =>
-    typeof window !== 'undefined'
-      ? ((localStorage.getItem('density') as Density) ?? 'comfortable')
-      : 'comfortable',
-  )
+export function TicketTable({
+  tickets,
+  isAgent,
+}: {
+  tickets: Ticket[]
+  isAgent: boolean
+}) {
+  const [density, setDensity] = useState<Density>('comfortable')
+useEffect(() => {
+  const savedDensity = localStorage.getItem('density')
+
+  if (savedDensity === 'compact' || savedDensity === 'comfortable') {
+    setDensity(savedDensity)
+  }
+}, [])
 
   function toggle() {
     const next = density === 'compact' ? 'comfortable' : 'compact'
@@ -26,8 +37,11 @@ export function TicketTable({ tickets }: { tickets: Ticket[] }) {
     <div className="card">
       <div className="toolbar" style={{ padding: 12, justifyContent: 'space-between' }}>
         <span className="muted">{tickets.length} tickets</span>
-        <button onClick={toggle}>{density === 'compact' ? 'Comfortable view' : 'Compact view'}</button>
+        <button onClick={toggle}>
+          {density === 'compact' ? 'Comfortable view' : 'Compact view'}
+        </button>
       </div>
+
       <table className={density}>
         <thead>
           <tr>
@@ -36,7 +50,7 @@ export function TicketTable({ tickets }: { tickets: Ticket[] }) {
             <th>Category</th>
             <th>Priority</th>
             <th>Status</th>
-            <th>Change</th>
+            {isAgent && <th>Change</th>}
           </tr>
         </thead>
         <tbody>
@@ -47,7 +61,11 @@ export function TicketTable({ tickets }: { tickets: Ticket[] }) {
               <td>{t.category.name}</td>
               <td>{t.priority}</td>
               <td><StatusPill status={t.status} /></td>
-              <td><StatusSelect id={t.id} status={t.status} /></td>
+              {isAgent && (
+                <td>
+                  <StatusSelect id={t.id} status={t.status} />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -1,4 +1,5 @@
-import { statusLabel } from '@/lib/api'
+
+import { statusLabel } from '@/lib/status'
 import type { TicketStatus } from '@/lib/types'
 
 export function StatusPill({ status }: { status: TicketStatus }) {
